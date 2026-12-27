@@ -127,6 +127,7 @@ public struct _StoreCollection<ID: Hashable & Sendable, State, Action>: RandomAc
   fileprivate init(_ store: Store<IdentifiedArray<ID, State>, IdentifiedAction<ID, Action>>) {
     self.store = store
     store._$observationRegistrar.access(store, keyPath: \.currentState)
+    _UncommittedStateReads.record(store)
     self.data = store.withState { $0 }
   }
 

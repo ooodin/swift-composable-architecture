@@ -22,6 +22,7 @@ extension PresentationState: _ScopableState {
 extension Store where State: ObservableState {
   var observableState: State {
     self._$observationRegistrar.access(self, keyPath: \.currentState)
+    _UncommittedStateReads.record(self)
     return self.currentState
   }
 

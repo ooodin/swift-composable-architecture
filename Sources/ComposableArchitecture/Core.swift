@@ -91,14 +91,17 @@ final class RootCore<Root: Reducer>: Core {
     }
 
     self.isSending = true
+    _UncommittedStateReads.sendCount += 1
     var currentState = self.state
     let tasks = LockIsolated<[Task<Void, Never>]>([])
     defer {
       withExtendedLifetime(self.bufferedActions) {
         self.bufferedActions.removeAll()
       }
+      _UncommittedStateReads.sendCount -= 1
       self.state = currentState
       self.isSending = false
+      _UncommittedStateReads.notify()
       if !self.bufferedActions.isEmpty {
         if let task = self.send(
           self.bufferedActions.removeLast(),

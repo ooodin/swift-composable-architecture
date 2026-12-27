@@ -701,3 +701,31 @@ let _isStorePerceptionCheckingEnabled: Bool = {
 private protocol _Store: AnyObject {
   func removeChild(scopeID: AnyHashable)
 }
+
+/// Stores whose state an observer read while a send had not yet committed its changes.
+///
+/// A reducer's mutations notify observers before the store commits them. SwiftUI can evaluate a
+/// view inside that notification: the view reads the previous state and subscribes too late to
+/// hear about the change. Such stores notify their observers again once the send has committed.
+@MainActor
+enum _UncommittedStateReads {
+  static var sendCount = 0
+  private static var notifications: [ObjectIdentifier: @MainActor () -> Void] = [:]
+
+  static func record<State, Action>(_ store: Store<State, Action>) {
+    guard sendCount > 0 else { return }
+    notifications[ObjectIdentifier(store)] = { [weak store] in
+      guard let store else { return }
+      store._$observationRegistrar.withMutation(of: store, keyPath: \.currentState) {}
+    }
+  }
+
+  static func notify() {
+    guard sendCount == 0, !notifications.isEmpty else { return }
+    let pending = notifications
+    notifications.removeAll()
+    for notify in pending.values {
+      notify()
+    }
+  }
+}
